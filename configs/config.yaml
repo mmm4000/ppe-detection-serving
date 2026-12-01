@@ -2,21 +2,22 @@ models:
   person:
     pt_path: "weights/ppe_person_best.pt"
     onnx_path: "weights/ppe_person_best.onnx"
-    imgsz: 1280          # 若要測高解析上線規格可改為 1920（需與 ONNX 匯出尺寸一致）
-    conf_thres: 0.30     # 調降至 0.30 以兼顧機台半身遮擋工人
-    iou_thres: 0.55      # 略放寬至 0.55，避免右側走道重疊人群被 NMS 合併
+    imgsz: 1920
+    conf: 0.45
+    tracker_cfg: "configs/custom_bytetrack.yaml"
   helmet:
     pt_path: "weights/ppe_helmet_best.pt"
     onnx_path: "weights/ppe_helmet_best.onnx"
-    imgsz: 128
-    conf_thres: 0.75
+    imgsz: 224  # 若你訓練時用 128 或 224，請依實際訓練尺寸調整
+    violate_conf: 0.75
   vest:
     pt_path: "weights/ppe_vest_best.pt"
     onnx_path: "weights/ppe_vest_best.onnx"
-    imgsz: 128
-    conf_thres: 0.75
+    imgsz: 224  # 若你訓練時用 128 或 224，請依實際訓練尺寸調整
+    violate_conf: 0.75
+  safe_conf: 0.55
 
 benchmark:
-  video_path: "data/private_videos/test.mp4"
-  warmup_frames: 15      # 15 幀暖機足夠讓 CUDA / ONNX Runtime 進入穩定狀態
-  eval_frames: 300       # 300 幀（約 10 秒）作為速度基準非常標準
+  video_path: "data/private_videos/test.mp4"  # 換成你實際放入的測試影片檔名
+  warmup_frames: 15
+  eval_frames: 300
