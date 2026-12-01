@@ -1,0 +1,17 @@
+# 忽略非公開資料與測試影片
+data/private_videos/
+*.mp4
+*.avi
+*.mov
+*.mkv
+
+# 忽略所有模型權重檔（僅保留資料夾結構）
+weights/*
+!weights/.gitkeep
+
+# Python 虛擬環境與快取
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
