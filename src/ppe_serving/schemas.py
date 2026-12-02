@@ -19,3 +19,14 @@ class FrameInferenceResponse(BaseModel):
     inference_time_ms: float = Field(..., description="單幀總推論耗時（毫秒）")
     person_count: int = Field(..., description="有效偵測人數")
     detections: List[PersonPPEDetection] = Field(default_factory=list)
+    
+class HealthResponse(BaseModel):
+    status: Literal["ok", "loading"] = Field(..., description="服務健康狀態")
+    device: str = Field(..., description="推論硬體裝置")
+    fp16_enabled: bool = Field(..., description="是否啟用 FP16 半精度推論")
+
+
+class BatchInferenceResponse(BaseModel):
+    total_images: int = Field(..., description="本次批次處理圖片總數")
+    total_inference_time_ms: float = Field(..., description="批次總推論耗時（毫秒）")
+    results: List[FrameInferenceResponse] = Field(default_factory=list)
