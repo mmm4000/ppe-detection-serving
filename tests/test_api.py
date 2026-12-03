@@ -49,3 +49,19 @@ def test_predict_batch_exceeds_limit_returns_400(client: TestClient):
     ]
     resp = client.post("/predict/batch", files=dummy_files)
     assert resp.status_code == 400
+    
+def test_predict_batch_valid_images(client: TestClient):
+    assert SAMPLE_IMG.exists(), f"找不到公開測試圖片: {SAMPLE_IMG}"
+    img_bytes = SAMPLE_IMG.read_bytes()
+    files = [
+        ("files", ("img_1.jpg", img_bytes, "image/jpeg")),
+        ("files", ("img_2.jpg", img_bytes, "image/jpeg")),
+    ]
+    resp = client.post("/predict/batch", files=files)
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total_images"] == 2
+    assert len(data["results"]) == 2
+    assert data["results"][0]["frame_index"] == 0
+    assert data["results"][1]["frame_index"] == 1
+    assert data["results"][0]["person_count"] == 3

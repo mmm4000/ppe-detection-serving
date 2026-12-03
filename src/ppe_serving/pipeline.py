@@ -291,3 +291,91 @@ class PPEPipelinePredictor:
             person_count=len(detections),
             detections=detections,
         )
+
+    def predict_batch(self, frames: List[np.ndarray]) -> List[FrameInferenceResponse]:
+        """多張圖片真 GPU 批次推論（Stage 1 影像合批 + Stage 2 跨圖工人合批）"""
+        if not frames:
+            return []
+
+        t0 = time.perf_counter()
+
+        # 1. Stage 1：將所有圖片打包成單一 Batch 張量送入 GPU 平行偵測
+        det_results = self.person_model.predict(
+            frames,
+            classes=[0],
+            conf=self.person_conf,
+            imgsz=self.person_imgsz,
+            half=self.use_half,
+            device=self.device,
+            verbose=False,
+        )
+
+        # 2. 跨圖收集所有合法工人的 ROI，並記錄所屬的 frame_idx
+        roi_meta: List[Tuple[int, Tuple[int, int, int, int]]] = []
+        all_helmet_crops: List[np.ndarray] = []
+        all_vest_crops: List[np.ndarray] = []
+
+        for frame_idx, (frame, det_res) in enumerate(zip(frames, det_results)):
+            if det_res.boxes is None or len(det_res.boxes) == 0:
+                continue
+            for box in det_res.boxes.xyxy.cpu().numpy():
+                bbox = (int(box[0]), int(box[1]), int(box[2]), int(box[3]))
+                rois = self._extract_rois(frame, bbox)
+                if rois is not None:
+                    roi_meta.append((frame_idx, bbox))
+                    all_helmet_crops.append(rois[0])
+                    all_vest_crops.append(rois[1])
+
+        # 3. Stage 2：將所有圖片的工人裁切一次合批送進分類模型
+        per_frame_detections: List[List[PersonPPEDetection]] = [[] for _ in frames]
+
+        if roi_meta:
+            hat_preds = self.helmet_model.predict(
+                all_helmet_crops,
+                imgsz=self.helmet_imgsz,
+                half=self.use_half,
+                device=self.device,
+                verbose=False,
+            )
+            vest_preds = self.vest_model.predict(
+                all_vest_crops,
+                imgsz=self.vest_imgsz,
+                half=self.use_half,
+                device=self.device,
+                verbose=False,
+            )
+
+            for (frame_idx, bbox), h_res, v_res in zip(roi_meta, hat_preds, vest_preds):
+                h_probs = {h_res.names[i]: float(p) for i, p in enumerate(h_res.probs.data.tolist())}
+                v_probs = {v_res.names[i]: float(p) for i, p in enumerate(v_res.probs.data.tolist())}
+
+                hat_lbl, hat_conf = self._evaluate_status(
+                    h_probs, "hardhat", "no-hardhat", self.hat_violate_conf
+                )
+                vest_lbl, vest_conf = self._evaluate_status(
+                    v_probs, "vest", "no-vest", self.vest_violate_conf
+                )
+
+                per_frame_detections[frame_idx].append(
+                    PersonPPEDetection(
+                        track_id=-1,
+                        bbox=bbox,
+                        helmet=AttributePrediction(label=hat_lbl, confidence=round(hat_conf, 4)),
+                        vest=AttributePrediction(label=vest_lbl, confidence=round(vest_conf, 4)),
+                        is_violation=(hat_lbl == "no-hardhat" or vest_lbl == "no-vest"),
+                    )
+                )
+
+        # 4. 依原圖片順序組裝結構化回傳（單張耗時以批次均攤時間表示）
+        total_ms = (time.perf_counter() - t0) * 1000
+        avg_ms = round(total_ms / len(frames), 2)
+
+        return [
+            FrameInferenceResponse(
+                frame_index=idx,
+                inference_time_ms=avg_ms,
+                person_count=len(dets),
+                detections=dets,
+            )
+            for idx, dets in enumerate(per_frame_detections)
+        ]

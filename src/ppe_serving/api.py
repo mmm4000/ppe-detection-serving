@@ -121,7 +121,7 @@ async def predict_single_image(
 async def predict_batch_images(
     files: List[UploadFile] = File(..., description=f"欲偵測的多張圖片（上限 {MAX_BATCH_SIZE} 張）")
 ) -> BatchInferenceResponse:
-    """多張圖片批次 PPE 推論"""
+    """多張圖片批次 PPE 推論（真 GPU 張量合批）"""
     if not files:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -142,17 +142,9 @@ async def predict_batch_images(
     predictor: PPEPipelinePredictor = app.state.predictor
     gpu_lock: asyncio.Lock = app.state.gpu_lock
 
-    def _run_batch(imgs: List[np.ndarray]) -> List[FrameInferenceResponse]:
-        outputs: List[FrameInferenceResponse] = []
-        for idx, frame in enumerate(imgs):
-            res = predictor.predict_image(frame)
-            res.frame_index = idx
-            outputs.append(res)
-        return outputs
-
     t0 = time.perf_counter()
     async with gpu_lock:
-        results = await asyncio.to_thread(_run_batch, decoded_images)
+        results = await asyncio.to_thread(predictor.predict_batch, decoded_images)
     total_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     logger.info(
