@@ -1,4 +1,5 @@
-from typing import Tuple, List, Literal
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 PPEStatus = Literal["hardhat", "no-hardhat", "vest", "no-vest", "unknown"]
@@ -9,7 +10,7 @@ class AttributePrediction(BaseModel):
 
 class PersonPPEDetection(BaseModel):
     track_id: int = Field(..., description="跨幀追蹤 ID（單張圖片推論時為 -1）")
-    bbox: Tuple[int, int, int, int] = Field(..., description="行人邊界框 (x1, y1, x2, y2)")
+    bbox: tuple[int, int, int, int] = Field(..., description="行人邊界框 (x1, y1, x2, y2)")
     helmet: AttributePrediction = Field(..., description="安全帽配戴狀態")
     vest: AttributePrediction = Field(..., description="反光背心穿著狀態")
     is_violation: bool = Field(..., description="是否觸發安全違規警報")
@@ -18,7 +19,7 @@ class FrameInferenceResponse(BaseModel):
     frame_index: int = Field(default=0, description="影格編號")
     inference_time_ms: float = Field(..., description="單幀總推論耗時（毫秒）")
     person_count: int = Field(..., description="有效偵測人數")
-    detections: List[PersonPPEDetection] = Field(default_factory=list)
+    detections: list[PersonPPEDetection] = Field(default_factory=list)
     
 class HealthResponse(BaseModel):
     status: Literal["ok", "loading"] = Field(..., description="服務健康狀態")
@@ -29,4 +30,4 @@ class HealthResponse(BaseModel):
 class BatchInferenceResponse(BaseModel):
     total_images: int = Field(..., description="本次批次處理圖片總數")
     total_inference_time_ms: float = Field(..., description="批次總推論耗時（毫秒）")
-    results: List[FrameInferenceResponse] = Field(default_factory=list)
+    results: list[FrameInferenceResponse] = Field(default_factory=list)

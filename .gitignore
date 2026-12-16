@@ -1,3 +1,4 @@
+*.engine
 # 忽略非公開資料與測試影片
 data/private_videos/
 *.mp4
@@ -15,3 +16,8 @@ __pycache__/
 .venv/
 venv/
 .pytest_cache/
+
+.ruff_cache/
+runs/
+*.pt
+*.onnx

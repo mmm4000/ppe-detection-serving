@@ -1,18 +1,18 @@
-import time
 import math
+import time
 from collections import defaultdict, deque
-from typing import Dict, List, Tuple, Optional, Any
+from typing import Any
 
 import cv2
-import yaml
-import torch
 import numpy as np
+import torch
+import yaml
 from ultralytics import YOLO
 
 from ppe_serving.schemas import (
     AttributePrediction,
-    PersonPPEDetection,
     FrameInferenceResponse,
+    PersonPPEDetection,
 )
 
 
@@ -23,13 +23,13 @@ class TrackStateManager:
         self.window_size = window_size
         self.recheck_interval = recheck_interval
         self.min_hits = min_hits
-        self.hat_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=window_size))
-        self.vest_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=window_size))
-        self.locked_state: Dict[int, Dict[str, Any]] = {}
-        self.last_positions: Dict[int, Tuple[float, float, int]] = {}
-        self.id_alias: Dict[int, int] = {}
-        self.hit_counts: Dict[int, int] = defaultdict(int)
-        self.pos_history: Dict[int, deque] = defaultdict(lambda: deque(maxlen=30))
+        self.hat_history: dict[int, deque] = defaultdict(lambda: deque(maxlen=window_size))
+        self.vest_history: dict[int, deque] = defaultdict(lambda: deque(maxlen=window_size))
+        self.locked_state: dict[int, dict[str, Any]] = {}
+        self.last_positions: dict[int, tuple[float, float, int]] = {}
+        self.id_alias: dict[int, int] = {}
+        self.hit_counts: dict[int, int] = defaultdict(int)
+        self.pos_history: dict[int, deque] = defaultdict(lambda: deque(maxlen=30))
 
     def reset(self) -> None:
         self.hat_history.clear()
@@ -46,7 +46,7 @@ class TrackStateManager:
     def try_inherit_state(
         self,
         raw_tid: int,
-        bbox: Tuple[int, int, int, int],
+        bbox: tuple[int, int, int, int],
         frame_idx: int,
         base_max_dist: float = 80.0,
         max_frame_gap: int = 150,
@@ -60,7 +60,7 @@ class TrackStateManager:
         dynamic_max_dist = max(base_max_dist, float(y2 - y1) * 0.8)
 
         if tid not in self.locked_state:
-            best_old_tid: Optional[int] = None
+            best_old_tid: int | None = None
             min_dist = dynamic_max_dist
 
             for old_tid, (ox, oy, last_f) in self.last_positions.items():
@@ -81,12 +81,13 @@ class TrackStateManager:
         return tid
 
     def is_valid_person_track(
-        self, tid: int, bbox: Tuple[int, int, int, int], frame_shape: Tuple[int, ...]
+        self, tid: int, bbox: tuple[int, int, int, int], frame_shape: tuple[int, ...]
     ) -> bool:
         if tid == -1:
             return False
 
-        H, W = frame_shape[:2]
+        H, _ = frame_shape[:2]
+        #H, W = frame_shape[:2]
         x1, y1, x2, y2 = bbox
         pw, ph = x2 - x1, y2 - y1
         cx, cy = (x1 + x2) / 2.0, (y1 + y2) / 2.0
@@ -124,9 +125,9 @@ class TrackStateManager:
         self,
         tid: int,
         frame_idx: int,
-        raw_hat: Tuple[str, float],
-        raw_vest: Tuple[str, float],
-    ) -> Tuple[Tuple[str, float], Tuple[str, float]]:
+        raw_hat: tuple[str, float],
+        raw_vest: tuple[str, float],
+    ) -> tuple[tuple[str, float], tuple[str, float]]:
         if raw_hat[0] != "unknown":
             self.hat_history[tid].append(raw_hat)
         if raw_vest[0] != "unknown":
@@ -143,17 +144,17 @@ class TrackStateManager:
             }
         return stable_hat, stable_vest
 
-    def get_cached(self, tid: int) -> Tuple[Tuple[str, float], Tuple[str, float]]:
+    def get_cached(self, tid: int) -> tuple[tuple[str, float], tuple[str, float]]:
         state = self.locked_state[tid]
         return state["hat"], state["vest"]
 
     @staticmethod
     def _vote_best(
-        history_deque: deque, fallback: Tuple[str, float]
-    ) -> Tuple[str, float]:
+        history_deque: deque, fallback: tuple[str, float]
+    ) -> tuple[str, float]:
         if not history_deque:
             return fallback
-        counts: Dict[str, List[float]] = defaultdict(list)
+        counts: dict[str, list[float]] = defaultdict(list)
         for cls_name, conf in history_deque:
             counts[cls_name].append(conf)
         best_cls = max(counts.keys(), key=lambda k: len(counts[k]))
@@ -200,8 +201,8 @@ class PPEPipelinePredictor:
         return cv2.cvtColor(cv2.merge((l_eq, a, b)), cv2.COLOR_LAB2BGR)
 
     def _extract_rois(
-        self, frame: np.ndarray, bbox: Tuple[int, int, int, int], pad_ratio: float = 0.05
-    ) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+        self, frame: np.ndarray, bbox: tuple[int, int, int, int], pad_ratio: float = 0.05
+    ) -> tuple[np.ndarray, np.ndarray] | None:
         H, W = frame.shape[:2]
         x1, y1, x2, y2 = bbox
         bw, bh = x2 - x1, y2 - y1
@@ -223,8 +224,8 @@ class PPEPipelinePredictor:
         return hat_crop, vest_crop
 
     def _evaluate_status(
-        self, probs_dict: Dict[str, float], positive_key: str, negative_key: str, violate_th: float
-    ) -> Tuple[str, float]:
+        self, probs_dict: dict[str, float], positive_key: str, negative_key: str, violate_th: float
+    ) -> tuple[str, float]:
         if probs_dict.get(negative_key, 0.0) >= violate_th:
             return negative_key, probs_dict[negative_key]
         if probs_dict.get(positive_key, 0.0) >= self.safe_conf:
@@ -245,9 +246,9 @@ class PPEPipelinePredictor:
             verbose=False,
         )[0]
 
-        valid_bboxes: List[Tuple[int, int, int, int]] = []
-        helmet_crops: List[np.ndarray] = []
-        vest_crops: List[np.ndarray] = []
+        valid_bboxes: list[tuple[int, int, int, int]] = []
+        helmet_crops: list[np.ndarray] = []
+        vest_crops: list[np.ndarray] = []
 
         if det_res.boxes is not None and len(det_res.boxes) > 0:
             for box in det_res.boxes.xyxy.cpu().numpy():
@@ -258,7 +259,7 @@ class PPEPipelinePredictor:
                     helmet_crops.append(rois[0])
                     vest_crops.append(rois[1])
 
-        detections: List[PersonPPEDetection] = []
+        detections: list[PersonPPEDetection] = []
         if valid_bboxes:
             hat_preds = self.helmet_model.predict(
                 helmet_crops, imgsz=self.helmet_imgsz, half=self.use_half, device=self.device, verbose=False
@@ -292,7 +293,7 @@ class PPEPipelinePredictor:
             detections=detections,
         )
 
-    def predict_batch(self, frames: List[np.ndarray]) -> List[FrameInferenceResponse]:
+    def predict_batch(self, frames: list[np.ndarray]) -> list[FrameInferenceResponse]:
         """多張圖片真 GPU 批次推論（Stage 1 影像合批 + Stage 2 跨圖工人合批）"""
         if not frames:
             return []
@@ -311,9 +312,9 @@ class PPEPipelinePredictor:
         )
 
         # 2. 跨圖收集所有合法工人的 ROI，並記錄所屬的 frame_idx
-        roi_meta: List[Tuple[int, Tuple[int, int, int, int]]] = []
-        all_helmet_crops: List[np.ndarray] = []
-        all_vest_crops: List[np.ndarray] = []
+        roi_meta: list[tuple[int, tuple[int, int, int, int]]] = []
+        all_helmet_crops: list[np.ndarray] = []
+        all_vest_crops: list[np.ndarray] = []
 
         for frame_idx, (frame, det_res) in enumerate(zip(frames, det_results)):
             if det_res.boxes is None or len(det_res.boxes) == 0:
@@ -327,7 +328,7 @@ class PPEPipelinePredictor:
                     all_vest_crops.append(rois[1])
 
         # 3. Stage 2：將所有圖片的工人裁切一次合批送進分類模型
-        per_frame_detections: List[List[PersonPPEDetection]] = [[] for _ in frames]
+        per_frame_detections: list[list[PersonPPEDetection]] = [[] for _ in frames]
 
         if roi_meta:
             hat_preds = self.helmet_model.predict(

@@ -1,0 +1,22 @@
+# 版本控制與環境
+.git
+.gitignore
+.venv
+venv
+__pycache__
+*.pyc
+*.pyo
+.pytest_cache
+
+# 開發測試與離線腳本（不打進正式服務映像檔）
+tests/
+scripts/
+*.md
+
+# 大型媒體檔與本地權重（權重改由 docker-compose 掛載，與程式碼解耦）
+*.mp4
+*.avi
+*.mov
+*.jpg
+*.png
+weights/

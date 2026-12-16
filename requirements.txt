@@ -1,0 +1,15 @@
+# Web Framework & ASGI Server
+fastapi>=0.115.0,<1.0.0
+uvicorn[standard]>=0.32.0,<1.0.0
+python-multipart>=0.0.12
+pydantic>=2.9.0,<3.0.0
+
+# Config & Numerical / CV Processing
+PyYAML>=6.0.2
+numpy>=1.26.0,<2.3.0
+opencv-python-headless>=4.10.0
+
+# YOLO Inference Engine (PyTorch CUDA 12.8 於 Dockerfile 獨立安裝)
+ultralytics>=8.3.0
+
+prometheus-fastapi-instrumentator>=7.0.0

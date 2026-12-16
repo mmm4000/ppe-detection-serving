@@ -1,0 +1,21 @@
+services:
+  ppe-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ppe-detection-api
+    ports:
+      - "8000:8000"
+    volumes:
+      # 將本機權重與設定檔以唯讀方式掛載進容器，未來更新權重免重新 build
+      - ./weights:/app/weights:ro
+      - ./configs:/app/configs:ro
+    shm_size: "2gb"
+    restart: unless-stopped
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

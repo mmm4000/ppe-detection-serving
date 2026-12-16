@@ -2,13 +2,15 @@ import asyncio
 import logging
 import time
 from contextlib import asynccontextmanager
-from typing import List
+from typing import Annotated
 
 import cv2
 import numpy as np
 import torch
 from fastapi import FastAPI, File, HTTPException, UploadFile, status
+from prometheus_fastapi_instrumentator import Instrumentator
 
+from ppe_serving.metrics import record_prediction_metrics, track_gpu_lock
 from ppe_serving.pipeline import PPEPipelinePredictor
 from ppe_serving.schemas import (
     BatchInferenceResponse,
@@ -76,6 +78,12 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+# 掛載 Prometheus HTTP 指標並暴露 /metrics（排除健康檢查與監控自身拉取）
+Instrumentator(
+    should_group_status_codes=False,
+    excluded_handlers=["/health", "/metrics"],
+).instrument(app).expose(app, endpoint="/metrics", include_in_schema=True)
+
 
 @app.get("/health", response_model=HealthResponse, tags=["System"])
 async def health_check() -> HealthResponse:
@@ -96,7 +104,7 @@ async def health_check() -> HealthResponse:
 
 @app.post("/predict", response_model=FrameInferenceResponse, tags=["Inference"])
 async def predict_single_image(
-    file: UploadFile = File(..., description="欲偵測的單張圖片 (JPG/PNG)")
+    file: Annotated[UploadFile, File(description="欲偵測的單張圖片 (JPG/PNG)")],
 ) -> FrameInferenceResponse:
     """單張圖片無狀態 PPE 推論"""
     raw_bytes = await file.read()
@@ -105,8 +113,10 @@ async def predict_single_image(
     predictor: PPEPipelinePredictor = app.state.predictor
     gpu_lock: asyncio.Lock = app.state.gpu_lock
 
-    async with gpu_lock:
+    async with track_gpu_lock(gpu_lock, endpoint="/predict"):
         result = await asyncio.to_thread(predictor.predict_image, img)
+
+    record_prediction_metrics(result)
 
     logger.info(
         "單圖推論完成 | file=%s | persons=%d | latency=%.2f ms",
@@ -119,7 +129,10 @@ async def predict_single_image(
 
 @app.post("/predict/batch", response_model=BatchInferenceResponse, tags=["Inference"])
 async def predict_batch_images(
-    files: List[UploadFile] = File(..., description=f"欲偵測的多張圖片（上限 {MAX_BATCH_SIZE} 張）")
+    files: Annotated[
+        list[UploadFile],
+        File(description=f"欲偵測的多張圖片（上限 {MAX_BATCH_SIZE} 張）"),
+    ],
 ) -> BatchInferenceResponse:
     """多張圖片批次 PPE 推論（真 GPU 張量合批）"""
     if not files:
@@ -134,7 +147,7 @@ async def predict_batch_images(
         )
 
     # 先在 CPU 解碼所有圖片，避免佔用 GPU Lock 時間
-    decoded_images: List[np.ndarray] = []
+    decoded_images: list[np.ndarray] = []
     for f in files:
         raw_bytes = await f.read()
         decoded_images.append(_decode_image_bytes(raw_bytes, f.filename or "unknown"))
@@ -143,9 +156,12 @@ async def predict_batch_images(
     gpu_lock: asyncio.Lock = app.state.gpu_lock
 
     t0 = time.perf_counter()
-    async with gpu_lock:
+    async with track_gpu_lock(gpu_lock, endpoint="/predict/batch"):
         results = await asyncio.to_thread(predictor.predict_batch, decoded_images)
     total_ms = round((time.perf_counter() - t0) * 1000, 2)
+
+    for res in results:
+        record_prediction_metrics(res)
 
     logger.info(
         "批次推論完成 | images=%d | total_latency=%.2f ms",
