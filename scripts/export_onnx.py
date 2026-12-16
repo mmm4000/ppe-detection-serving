@@ -1,6 +1,7 @@
 import yaml
 from ultralytics import YOLO
 
+
 def export_all_to_onnx(config_path: str = "configs/config.yaml"):
     with open(config_path, "r", encoding="utf-8") as f:
         cfg = yaml.safe_load(f)

@@ -1,12 +1,15 @@
 import os
+
 os.environ["YOLO_AUTOINSTALL"] = "False"
 import time
-import yaml
+
 import cv2
-import torch
 import numpy as np
-from ultralytics import YOLO
 import tensorrt as trt
+import torch
+import yaml
+from ultralytics import YOLO
+
 if not hasattr(trt.NetworkDefinitionCreationFlag, "EXPLICIT_BATCH"):
     trt.NetworkDefinitionCreationFlag.EXPLICIT_BATCH = 0
 

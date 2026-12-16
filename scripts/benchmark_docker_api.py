@@ -10,10 +10,10 @@ GPU Docker 容器（FastAPI PPE 服務）並發排隊與吞吐量實測腳本。
 
 import argparse
 import asyncio
-from pathlib import Path
 import statistics
 import sys
 import time
+from pathlib import Path
 from typing import Any
 
 import cv2
@@ -327,6 +327,6 @@ if __name__ == "__main__":
     except KeyboardInterrupt:
         print("\n[中斷] 使用者手動取消壓測。")
         sys.exit(130)
-    except Exception as err:
+    except (httpx.HTTPError, OSError, RuntimeError, ValueError) as err:
         print(f"\n[錯誤] 壓測執行失敗：{err}", file=sys.stderr)
         sys.exit(1)

@@ -1,6 +1,6 @@
-import os
-import yaml
 import tensorrt as trt
+import yaml
+
 
 def build_trt_engine(
     onnx_path: str,
