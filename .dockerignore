@@ -20,3 +20,5 @@ scripts/
 *.jpg
 *.png
 weights/
+
+.venv_fo/
