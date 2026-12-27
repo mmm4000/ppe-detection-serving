@@ -1,0 +1,10 @@
+global:
+  scrape_interval: 5s       # 壓測時抓密一點方便看瞬間峰值；正式環境通常設 15s–30s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: "ppe-detection-serving"
+    metrics_path: /metrics
+    static_configs:
+      # 注意：ppe-api 要對齊你現有 docker-compose.yml 裡的 API 服務名稱（不可寫 127.0.0.1）
+      - targets: ["ppe-api:8000"]
