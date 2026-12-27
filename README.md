@@ -150,3 +150,6 @@ ppe-detection-serving/
 ├── docker-compose.yml            # GPU 資源分配與唯讀權重掛載配置
 └── requirements.txt              # 正式環境 Python 相依套件
 ```
+
+
+> **Demo 素材來源**：測試影片取自公開資料集 [Voxel51/Safe_and_Unsafe_Behaviours](https://huggingface.co/datasets/Voxel51/Safe_and_Unsafe_Behaviours)（curated by Oğuzhan Önal & Emre Dandıl，採用 **CC BY 4.0** 授權）。畫面中的行人邊界框、安全帽／反光背心屬性分類與監控數據皆由本專案 `ppe-detection-serving` 即時推論產生。
