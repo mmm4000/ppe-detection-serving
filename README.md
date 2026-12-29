@@ -13,9 +13,9 @@
 ---
 
 ## 即時多路監控 Demo 展示
-
-<!-- 若要在 GitHub README 內嵌直接播放，建議在 GitHub 網頁編輯器直接拖曳 demo/ 內的無聲 .mp4 取代下方連結 -->
-▶ **完整展示錄影**：請見 [`demo/`](demo/) 資料夾
+>
+▶ **完整展示錄影**：
+https://github.com/user-attachments/assets/b2b29e82-4c45-41ec-b000-adbe623fb743
 
 本展示透過 `/demo` 互動控制台與 Grafana `PPE Detection Serving Overview` 雙視窗並排呈現多路即時監控能力：
 - **雙路異質場域併發**：同時監控 **區域 A（僅戴安全帽場景）** 與 **區域 B（僅穿反光背心場景）**，兩路各自維持獨立追蹤 ID 與穩定 `5 FPS` 推論，並於鎖外進行 `960 × 540` Letterbox 等比縮放呈現，確保不同解析度來源畫面一致對齊。
