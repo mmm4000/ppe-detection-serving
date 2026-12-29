@@ -1,0 +1,14 @@
+cameras:
+  - camera_id: "cam_01"
+    name: "廠區通道 A（全項檢查）"
+    source: "data/public_videos/helmet_only.mp4"
+    loop: true
+    target_fps: 5
+    enabled_items: ["helmet", "vest"]
+
+  - camera_id: "cam_02"
+    name: "廠區通道 B（僅查安全帽）"
+    source: "data/public_videos/vest_only.mp4"
+    loop: true
+    target_fps: 5
+    enabled_items: ["helmet"]

@@ -5,17 +5,44 @@ models:
     imgsz: 1920
     conf: 0.45
     tracker_cfg: "configs/custom_bytetrack.yaml"
+
+stage2_checkers:
   helmet:
-    pt_path: "weights/ppe_helmet_best.pt"
+    enabled: true
+    display_name: "安全帽"
+    backend: "ultralytics_cls"          # 未來可改為 "torch_state_dict" 或 "onnx_cls"
+    weight_path: "weights/ppe_helmet_best.pt"
     onnx_path: "weights/ppe_helmet_best.onnx"
-    imgsz: 224  # 若你訓練時用 128 或 224，請依實際訓練尺寸調整
+    imgsz: 225  # 若你訓練時用 128 或 224，請依實際訓練尺寸調整
+    roi: "head_upper"                   # 對應 roi.py 內註冊的裁切策略
+    positive_label: "hardhat"
+    negative_label: "no-hardhat"
     violate_conf: 0.75
+    safe_conf: 0.55
   vest:
-    pt_path: "weights/ppe_vest_best.pt"
+    enabled: true
+    display_name: "反光背心"
+    backend: "ultralytics_cls"
+    weight_path: "weights/ppe_vest_best.pt"
     onnx_path: "weights/ppe_vest_best.onnx"
-    imgsz: 224  # 若你訓練時用 128 或 224，請依實際訓練尺寸調整
+    imgsz: 225 # 若你訓練時用 128 或 224，請依實際訓練尺寸調整
     violate_conf: 0.75
-  safe_conf: 0.55
+    safe_conf: 0.55
+    roi: "torso_clahe"                  # 把原本 _enhance_torso_contrast 內聚到這裡
+    positive_label: "vest"
+    negative_label: "no-vest"
+  # 未來新增項目範例：把 enabled 改 true 並放入權重即可出現在前端勾選清單
+  # goggles:
+  #   enabled: false
+  #   display_name: "護目鏡"
+  #   backend: "torch_state_dict"
+  #   weight_path: "weights/goggles_best.pt"
+  #   roi: "face_upper"
+  #   imgsz: 224
+  #   positive_label: "goggles"
+  #   negative_label: "no-goggles"
+  #   violate_conf: 0.75
+  #   safe_conf: 0.55
 
 benchmark:
   video_path: "data/private_videos/test.mp4"  # 換成你實際放入的測試影片檔名

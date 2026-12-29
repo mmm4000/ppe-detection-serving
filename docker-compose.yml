@@ -4,14 +4,13 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: ppe-detection-api
+    restart: unless-stopped
     ports:
       - "8000:8000"
     volumes:
-      # 將本機權重與設定檔以唯讀方式掛載進容器，未來更新權重免重新 build
       - ./weights:/app/weights:ro
       - ./configs:/app/configs:ro
-    shm_size: "2gb"
-    restart: unless-stopped
+      - ./data/public_videos:/app/data/public_videos:ro
     deploy:
       resources:
         reservations:
@@ -19,37 +18,56 @@ services:
             - driver: nvidia
               count: 1
               capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://127.0.0.1:8000/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - ppe-net
 
   prometheus:
     image: prom/prometheus:latest
     container_name: ppe-prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
     command:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
-      - "--storage.tsdb.retention.time=15d"
-    ports:
-      - "9090:9090"
+      - "--storage.tsdb.retention.time=7d"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
-    restart: unless-stopped
+    depends_on:
+      - ppe-api
+    networks:
+      - ppe-net
 
   grafana:
     image: grafana/grafana:latest
     container_name: ppe-grafana
+    restart: unless-stopped
     ports:
       - "3000:3000"
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
+      - GF_USERS_ALLOW_SIGN_UP=false
     volumes:
-      - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
     depends_on:
       - prometheus
-    restart: unless-stopped
+    networks:
+      - ppe-net
 
 volumes:
   prometheus_data:
   grafana_data:
+
+networks:
+  ppe-net:
+    driver: bridge

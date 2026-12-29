@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PPE Multi-Stream Demo</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1117;
+      --card: #181b24;
+      --border: #2b3142;
+      --text: #eef1f7;
+      --muted: #98a2b3;
+      --ok: #2ecc71;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --accent: #3b82f6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    h1 { margin: 0; font-size: 1.35rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(460px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-head {
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .badge {
+      font-size: 0.78rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #232836;
+      color: var(--muted);
+    }
+    .badge.ok { background: rgba(46, 204, 113, 0.16); color: var(--ok); }
+    .badge.bad { background: rgba(239, 68, 68, 0.16); color: var(--bad); }
+    .video-wrap {
+      position: relative;
+      background: #000;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+    }
+    .video-wrap img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+    .metrics {
+      display: flex;
+      gap: 16px;
+      padding: 10px 16px;
+      font-size: 0.88rem;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      flex-wrap: wrap;
+    }
+    .metrics strong { color: var(--text); }
+    .metrics .viol strong { color: var(--bad); }
+    .controls {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      cursor: pointer;
+      user-select: none;
+      font-size: 0.9rem;
+    }
+    .chk input { accent-color: var(--accent); cursor: pointer; }
+    .err { color: var(--bad); font-size: 0.82rem; padding: 0 16px 12px; min-height: 18px; }
+    .empty { color: var(--muted); padding: 24px; border: 1px dashed var(--border); border-radius: 10px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>PPE Detection Multi-Stream Console</h1>
+      <div class="sub">共用 Stage 1 偵測＋按路動態啟停 Stage 2 檢查項目</div>
+    </div>
+    <span id="conn-pill" class="badge">連線中...</span>
+  </header>
+
+  <main id="grid" class="grid"></main>
+
+  <script>
+    function escapeHtml(text) {
+      const div = document.createElement("div");
+      div.textContent = String(text ?? "");
+      return div.innerHTML;
+    }
+
+    let availableItems = [];
+
+    function renderCameraCard(cam) {
+      const checkboxes = availableItems.map((item) => {
+        const checked = cam.enabled_items.includes(item.name) ? "checked" : "";
+        return `
+          <label class="chk">
+            <input type="checkbox"
+                   data-cam="${escapeHtml(cam.camera_id)}"
+                   data-item="${escapeHtml(item.name)}"
+                   ${checked} />
+            <span>${escapeHtml(item.display_name)}</span>
+          </label>`;
+      }).join("");
+
+      return `
+        <section class="card" id="card-${escapeHtml(cam.camera_id)}">
+          <div class="card-head">
+            <div>
+              <strong>${escapeHtml(cam.name)}</strong>
+              <span style="color:#98a2b3;font-size:0.82rem;margin-left:8px;">${escapeHtml(cam.camera_id)}</span>
+            </div>
+            <span class="badge ${cam.connected ? "ok" : "bad"}" data-role="status">
+              ${cam.connected ? "串流中" : "離線"}
+            </span>
+          </div>
+          <div class="video-wrap">
+            <img src="/cameras/${encodeURIComponent(cam.camera_id)}/stream" alt="${escapeHtml(cam.name)}" />
+          </div>
+          <div class="metrics">
+            <span>FPS: <strong data-role="fps">${cam.current_fps}</strong> / ${cam.target_fps}</span>
+            <span>人數: <strong data-role="persons">${cam.person_count}</strong></span>
+            <span class="viol">違規: <strong data-role="violations">${cam.violation_count}</strong></span>
+            <span>推論: <strong data-role="latency">${cam.last_inference_ms}</strong> ms</span>
+          </div>
+          <div class="controls">
+            <span style="color:#98a2b3;font-size:0.85rem;">檢查項目：</span>
+            ${checkboxes}
+          </div>
+          <div class="err" data-role="err">${escapeHtml(cam.last_error || "")}</div>
+        </section>`;
+    }
+
+    function updateCard(cam) {
+      const card = document.getElementById(`card-${cam.camera_id}`);
+      if (!card) return;
+      const badge = card.querySelector('[data-role="status"]');
+      badge.textContent = cam.connected ? "串流中" : "離線";
+      badge.className = `badge ${cam.connected ? "ok" : "bad"}`;
+      card.querySelector('[data-role="fps"]').textContent = cam.current_fps;
+      card.querySelector('[data-role="persons"]').textContent = cam.person_count;
+      card.querySelector('[data-role="violations"]').textContent = cam.violation_count;
+      card.querySelector('[data-role="latency"]').textContent = cam.last_inference_ms;
+      card.querySelector('[data-role="err"]').textContent = cam.last_error || "";
+
+      card.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+        if (!input.disabled) {
+          input.checked = cam.enabled_items.includes(input.dataset.item);
+        }
+      });
+    }
+
+    async function handleToggle(ev) {
+      const input = ev.target;
+      if (input.tagName !== "INPUT" || input.type !== "checkbox") return;
+      const camId = input.dataset.cam;
+      const card = document.getElementById(`card-${camId}`);
+      const errEl = card.querySelector('[data-role="err"]');
+      const allInputs = Array.from(card.querySelectorAll('input[type="checkbox"]'));
+      const selected = allInputs.filter((i) => i.checked).map((i) => i.dataset.item);
+
+      allInputs.forEach((i) => { i.disabled = true; });
+      errEl.textContent = "";
+      try {
+        const resp = await fetch(`/cameras/${encodeURIComponent(camId)}/items`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enabled_items: selected }),
+        });
+        if (!resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          throw new Error(data.detail || `HTTP ${resp.status}`);
+        }
+        const updated = await resp.json();
+        allInputs.forEach((i) => { i.disabled = false; });
+        updateCard(updated);
+      } catch (err) {
+        input.checked = !input.checked;
+        allInputs.forEach((i) => { i.disabled = false; });
+        errEl.textContent = `切換失敗：${err.message}`;
+      }
+    }
+
+    async function init() {
+      const grid = document.getElementById("grid");
+      const [itemsRes, camsRes] = await Promise.all([
+        fetch("/items"),
+        fetch("/cameras"),
+      ]);
+      const itemsData = await itemsRes.json();
+      const camsData = await camsRes.json();
+      availableItems = itemsData.items || [];
+
+      if (!camsData.cameras || camsData.cameras.length === 0) {
+        grid.innerHTML = `<div class="empty">目前未設定任何攝影機，請在 configs/cameras.yaml 新增來源並重啟服務。</div>`;
+        return;
+      }
+
+      grid.innerHTML = camsData.cameras.map(renderCameraCard).join("");
+      grid.addEventListener("change", handleToggle);
+
+      const pill = document.getElementById("conn-pill");
+      const es = new EventSource("/cameras/events");
+      es.onopen = () => {
+        pill.textContent = "即時同步中";
+        pill.className = "badge ok";
+      };
+      es.onmessage = (msg) => {
+        const payload = JSON.parse(msg.data);
+        (payload.cameras || []).forEach(updateCard);
+      };
+      es.onerror = () => {
+        pill.textContent = "重連中...";
+        pill.className = "badge bad";
+      };
+    }
+
+    init().catch((err) => {
+      document.getElementById("grid").innerHTML =
+        `<div class="empty">初始化失敗：${escapeHtml(err.message)}</div>`;
+    });
+  </script>
+</body>
+</html>
